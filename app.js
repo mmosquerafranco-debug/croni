@@ -5,12 +5,26 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const WD = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-const QCOL = { hacer: '#9ED88E', programar: '#F7D981', delegar: '#F7D981', eliminar: '#F9A0AE' };
+const QCOL = { hacer: '#BDE8CC', programar: '#FBE7A1', delegar: '#FFD9B8', eliminar: '#F8B9C5' };
 const QNAME = { programar: 'Programar', hacer: 'Hacer', eliminar: 'Eliminar', delegar: 'Delegar' };
 const ST = ['todo', 'doing', 'done'], SL = { todo: 'Por hacer', doing: 'En curso', done: 'Hecho' };
 const LEADS = { '10 min': 10, '1 hora': 60, '1 día': 1440 };
-const PALETTE = ['#F781D8', '#B4A4F9', '#F7D981', '#9ED88E', '#7FC8F8', '#FF9F6B'];
-const TABS = [['hoy', 'Hoy'], ['crono', 'Cronograma'], ['cal', 'Calendario'], ['kanban', 'Tablero'], ['matriz', 'Matriz'], ['notas', 'Notas'], ['insights', 'Insights'], ['share', 'Compartir']];
+const PALETTE = ['#F5A9D6', '#B9A8F5', '#F6D77E', '#9ED9B0', '#8FCDF2', '#FFB38A'];
+const TABS = [['hoy', 'Hoy'], ['plan', 'Plan del día'], ['crono', 'Cronograma'], ['cal', 'Calendario'], ['year', 'Año'], ['kanban', 'Tablero'], ['matriz', 'Matriz'], ['notas', 'Notas'], ['habits', 'Hábitos'], ['budget', 'Presupuesto'], ['insights', 'Insights'], ['share', 'Compartir']];
+const NOBIZ = new Set(['share', 'plan', 'year', 'budget', 'habits', 'notas']); // páginas que funcionan sin negocios
+const PERSONAL = new Set(['plan', 'year', 'budget', 'habits']); // en estas no se muestran los filtros de negocio
+// Clave de "hoja" para el lápiz y los stickers de cada pantalla (cada día / año / semana tiene su propia hoja).
+const pad2 = n => String(n).padStart(2, '0');
+function weekStartOf(iso) { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function pageKey() {
+  const t = S.tab;
+  if (t === 'plan') return 'plan:' + (S.planDay || today());
+  if (t === 'year' || t === 'budget') return t + ':' + (S.year || new Date().getFullYear());
+  if (t === 'habits') return 'habits:' + weekStartOf(S.habDay || today());
+  if (t === 'cal') return 'cal:' + S.calAnchor.slice(0, 7) + ':' + S.calMode;
+  if (t === 'hoy') return 'hoy:' + today();
+  return t;
+}
 
 // ---------- stickers (ilustraciones propias en SVG, estilo plano con ojitos) ----------
 const E_ = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="#111" stroke-width="1.6"/><circle cx="${x + r * .25}" cy="${y + r * .15}" r="${r * .45}" fill="#111"/>`;
@@ -31,8 +45,20 @@ const STK = {
   bandera: `<path d="M16 8v50" ${L_}/><path d="M16 10h34l-8 10 8 10H16z" fill="#F781D8" ${L_}/>${eyes_(31, 20, 5, 3.5)}`,
   peon: `<circle cx="32" cy="16" r="10" fill="#B4A4F9" ${L_}/><path d="M32 26L16 56h32z" fill="#B4A4F9" ${L_}/><rect x="22" y="13" width="20" height="6" rx="3" fill="#fff" ${L_}/><circle cx="30" cy="16" r="2" fill="#111"/><circle cx="38" cy="16" r="2" fill="#111"/>`,
   listo: `<circle cx="32" cy="32" r="22" fill="#9ED88E" ${L_}/><path d="M21 33l8 8 15-17" fill="none" stroke="#111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`
+  ,flor: `<g fill="#F7B7DD" ${L_}><circle cx="32" cy="15" r="10"/><circle cx="48" cy="27" r="10"/><circle cx="42" cy="46" r="10"/><circle cx="22" cy="46" r="10"/><circle cx="16" cy="27" r="10"/></g><circle cx="32" cy="32" r="10" fill="#FBE7A1" ${L_}/>${eyes_(32, 32, 4.5, 3.2)}`,
+  cafe: `<path d="M44 26h4a7 7 0 0 1 0 14h-4" fill="none" ${L_}/><path d="M10 22h36v16a14 14 0 0 1-14 14h-8a14 14 0 0 1-14-14z" fill="#FFD3B5" ${L_}/><path d="M8 57h40" ${L_}/><path d="M22 7c-3 4 3 5 0 10M32 7c-3 4 3 5 0 10" fill="none" ${L_}/>${eyes_(28, 36, 6, 4)}`,
+  pastel: `<path d="M12 30h40v22a3 3 0 0 1-3 3H15a3 3 0 0 1-3-3z" fill="#FFD3B5" ${L_}/><path d="M10 30c0-8 8-10 11-6 3-5 9-5 11 0 3-5 11-4 12 2 5-2 9 2 9 4z" fill="#FFE3F2" ${L_}/><circle cx="32" cy="16" r="4" fill="#E8566B" ${L_}/>${eyes_(32, 44, 7, 4.2)}`,
+  libro: `<path d="M6 14q13-4 26 3v35q-13-7-26-3z" fill="#E9E3FC" ${L_}/><path d="M58 14q-13-4-26 3v35q13-7 26-3z" fill="#CDBEF9" ${L_}/><path d="M12 24q8-2 14 1M12 32q8-2 14 1M38 25q6-3 14-1M38 33q6-3 14-1" fill="none" ${L_}/>`,
+  pesa: `<path d="M16 32h32" stroke="#2f2a45" stroke-width="5" stroke-linecap="round"/><rect x="8" y="20" width="9" height="24" rx="3" fill="#CDBEF9" ${L_}/><rect x="47" y="20" width="9" height="24" rx="3" fill="#CDBEF9" ${L_}/><rect x="2" y="25" width="6" height="14" rx="2" fill="#F7B7DD" ${L_}/><rect x="56" y="25" width="6" height="14" rx="2" fill="#F7B7DD" ${L_}/>`,
+  gota: `<path d="M32 6C32 6 14 28 14 40a18 18 0 0 0 36 0C50 28 32 6 32 6z" fill="#8FCDF2" ${L_}/><path d="M22 40q0-6 4-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>${eyes_(34, 42, 6, 4.2)}`,
+  luna: `<path d="M40 8a24 24 0 1 0 16 38A20 20 0 0 1 40 8z" fill="#FBE7A1" ${L_}/>${eyes_(28, 34, 5, 3.4)}`,
+  sol: `<path d="M32 3v8M32 53v8M3 32h8M53 32h8M11 11l6 6M47 47l6 6M11 53l6-6M47 17l6-6" fill="none" ${L_}/><circle cx="32" cy="32" r="15" fill="#FBE7A1" ${L_}/>${eyes_(32, 32, 5.5, 3.8)}`,
+  nube: `<path d="M18 46a12 12 0 0 1-1-24 16 16 0 0 1 30 3 10 10 0 0 1 0 21z" fill="#D6EBFC" ${L_}/>${eyes_(32, 36, 7, 4.4)}`,
+  regalo: `<rect x="10" y="26" width="44" height="28" rx="3" fill="#F7B7DD" ${L_}/><rect x="8" y="20" width="48" height="10" rx="3" fill="#FFE3F2" ${L_}/><path d="M32 20v34" ${L_}/><path d="M32 20c-4-10-14-10-12-4s8 4 12 4zM32 20c4-10 14-10 12-4s-8 4-12 4z" fill="#FBE7A1" ${L_}/>`,
+  pizza: `<path d="M8 14q24-10 48 0L32 58z" fill="#FBE7A1" ${L_}/><path d="M8 14q24-10 48 0" fill="none" stroke="#FFD3B5" stroke-width="5"/><circle cx="26" cy="26" r="4" fill="#F8B9C5" ${L_}/><circle cx="38" cy="28" r="4" fill="#F8B9C5" ${L_}/><circle cx="32" cy="42" r="3.5" fill="#F8B9C5" ${L_}/>`,
+  maleta: `<path d="M24 18v-6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v6" fill="none" ${L_}/><rect x="8" y="18" width="48" height="34" rx="6" fill="#8FCDF2" ${L_}/><path d="M8 32h48" ${L_}/><rect x="28" y="28" width="8" height="8" rx="2" fill="#FBE7A1" ${L_}/>`
 };
-const STKN = { sobre: 'Correo', monedas: 'Pagos', trofeo: 'Logro', reloj: 'Urgente', nota: 'Nota', corazon: 'Favorito', estrella: 'Destacado', avion: 'Viaje', dado: 'Suerte', alerta: 'Aviso', idea: 'Idea', bandera: 'Meta', peon: 'Persona', listo: 'Listo' };
+const STKN = { sobre: 'Correo', monedas: 'Pagos', trofeo: 'Logro', reloj: 'Urgente', nota: 'Nota', corazon: 'Favorito', estrella: 'Destacado', avion: 'Viaje', dado: 'Suerte', alerta: 'Aviso', idea: 'Idea', bandera: 'Meta', peon: 'Persona', listo: 'Listo', flor: 'Flor', cafe: 'Café', pastel: 'Pastel', libro: 'Libro', pesa: 'Ejercicio', gota: 'Agua', luna: 'Noche', sol: 'Sol', nube: 'Nube', regalo: 'Regalo', pizza: 'Pizza', maleta: 'Viaje' };
 const stkOne = (s, from, n, attached) => `<div class="stk ${S.stkSel === s.id ? 'sel' : ''}" data-stk-id="${s.id}" title="${esc(STKN[s.k] || '')}" style="left:${(diff(s.d, from) + .5) / n * 100}%;top:${attached ? -4 : s.y}px">${stkSvg(s.k, 46)}${S.stkSel === s.id ? `<button class="x" data-stk-del="${s.id}" aria-label="Quitar sticker">✕</button>` : ''}</div>`;
 const stkSvg = (k, size) => `<svg viewBox="0 0 64 64" width="${size || 46}" height="${size || 46}" aria-hidden="true">${STK[k] || ''}</svg>`;
 
@@ -48,8 +74,11 @@ const longDate = iso => { const d = parse(iso); return DIAS[d.getDay()] + ' ' + 
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const nowStamp = () => { const d = new Date(); return toISO(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
 
+// Preferencia de letra (se guarda solo en este dispositivo)
+try { document.documentElement.dataset.font = localStorage.getItem('croni.pref.font') || 'mano'; } catch (e) { document.documentElement.dataset.font = 'mano'; }
 // ---------- estado ----------
 const LS = 'croni.v1';
+const CORE = {}; // lo que se comparte con planner.js (páginas personales y lápiz)
 let S = { tab: 'hoy', biz: null, calMode: 'Mes', calAnchor: today(), digestWeek: false, openQ: null, user: null, mode: null, sync: 'local', dirty: false };
 let D = null; // datos del usuario
 let saveTimer = null;
@@ -85,15 +114,21 @@ function paintSync() {
   const m = { local: ['#aaa', 'Solo en este dispositivo'], ok: ['#3fbf5f', 'Sincronizado con Drive'], pending: ['#F7B500', 'Pendiente de sincronizar'], saving: ['#F7B500', 'Guardando…'], offline: ['#F7B500', 'Sin conexión · se sincroniza al volver'], conflict: ['#e0386b', 'Conflicto: otra persona editó'], err: ['#e0386b', 'Error al sincronizar'] }[S.sync];
   $('#syncDot').style.background = m[0]; $('#syncText').textContent = m[1];
 }
-function commit(logMsg) {
+function commit(logMsg, quiet) {
   if (logMsg && S.mode === 'drive') D.log.unshift(nowStamp() + ' · ' + (S.user ? S.user.name : 'Tú') + ' ' + logMsg);
   else if (logMsg) D.log.unshift(nowStamp() + ' · ' + logMsg);
   D.log = D.log.slice(0, 200);
   D.updated = new Date().toISOString();
-  localSave(); setDirty(true); S.rev = (S.rev || 0) + 1;
+  if (quiet) { clearTimeout(S.qt); S.qt = setTimeout(localSave, 250); } else localSave();
+  setDirty(true); S.rev = (S.rev || 0) + 1;
   if (S.mode === 'drive') { setSync(navigator.onLine ? 'pending' : 'offline'); clearTimeout(saveTimer); saveTimer = setTimeout(push, 1500); }
-  render();
+  if (!quiet) render();
 }
+// Repintado desde la sincronización en segundo plano: si la persona está escribiendo o dibujando, espera a que termine.
+function renderBg() { if (CORE.busy && CORE.busy()) S.pendingRender = true; else render(); }
+document.addEventListener('focusout', () => setTimeout(() => { if (S.pendingRender && !(CORE.busy && CORE.busy())) { S.pendingRender = false; render(); } }, 80));
+window.addEventListener('pagehide', () => { try { clearTimeout(S.qt); if (D) localSave(); } catch (e) {} });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { try { clearTimeout(S.qt); if (D) localSave(); } catch (e) {} } });
 // "Hay cambios sin subir a Drive" se recuerda aunque se cierre la app, para no pisarlos al volver a abrir.
 const DK = LS + '.dirty';
 // Borra lo guardado en este navegador (datos, sesión, usuario). Se usa al cerrar sesión o al entrar otra persona.
@@ -159,13 +194,20 @@ function merge(local, remote) {
   const lk = new Set((local.backlog || []).map(bkKey)), bk0 = new Set(((base && base.backlog) || []).map(bkKey));
   R.backlog = R.backlog.filter(x => !(bk0.has(bkKey(x)) && !lk.has(bkKey(x))));
   (local.backlog || []).forEach(x => { if (!R.backlog.some(y => bkKey(y) === bkKey(x))) R.backlog.unshift({ ...x, id: R.nid++, biz: bmap[x.biz] || x.biz }); });
+  // Páginas personales: cada día/mes/hoja se une por fecha de última edición (gana la más reciente).
+  ['days', 'year', 'budget', 'ink', 'hlog'].forEach(n => {
+    const L = local[n] || {}; R[n] = R[n] || {};
+    Object.keys(L).forEach(k => { const x = L[k], y = R[n][k]; if (!y || (x.u || '') > (y.u || '')) R[n][k] = x; });
+  });
+  R.habits = R.habits || [];
+  (local.habits || []).forEach(h => { if (!R.habits.some(x => (x.name || '').toLowerCase() === (h.name || '').toLowerCase())) R.habits.push(h); });
   R.updated = new Date().toISOString();
   return R;
 }
 // Lee Drive y lo junta con lo local. Si no hay archivo todavía, se creará al guardar.
 async function reconcile() {
   const r = await CroniDrive.load();
-  if (r) { const merged = S.dirty; D = merged ? merge(D, r.data) : r.data; localSave(); if (!merged) saveBase(); render(); }
+  if (r) { const merged = S.dirty; D = merged ? merge(D, r.data) : r.data; localSave(); if (!merged) saveBase(); renderBg(); }
 }
 const isAuthErr = e => e && (e.auth || /bloque|popup|cancel|cargando/i.test(e.message || ''));
 async function push(force, tries) {
@@ -185,7 +227,7 @@ async function push(force, tries) {
   } catch (e) {
     if (e.conflict) {
       // Primero se intenta unir automáticamente (no se pierde nada de ninguno); solo si insiste se pregunta.
-      if ((tries || 0) < 2) { try { const r = await CroniDrive.load(); if (r) { D = merge(D, r.data); localSave(); render(); } return push(false, (tries || 0) + 1); } catch (e2) {} }
+      if ((tries || 0) < 2) { try { const r = await CroniDrive.load(); if (r) { D = merge(D, r.data); localSave(); renderBg(); } return push(false, (tries || 0) + 1); } catch (e2) {} }
       setSync('conflict'); showConflict();
     }
     else if (isAuthErr(e)) needAuth(true);
@@ -279,7 +321,7 @@ function status(a) {
   if (diff(a.e, t) <= 1) return 'risk';
   return 'ok';
 }
-const BADGE = { done: ['Hecha', '#DDD6FB'], late: ['Vencida', '#F9A0AE'], risk: ['En riesgo', '#F7D981'], ok: ['A tiempo', '#E4F6DF'] };
+const BADGE = { done: ['Hecha', '#E4DCFB'], late: ['Vencida', '#F8B9C5'], risk: ['En riesgo', '#FBE7A1'], ok: ['A tiempo', '#D9F2E3'] };
 const visible = () => D.acts.filter(a => !S.biz || a.biz === S.biz).sort((x, y) => x.s.localeCompare(y.s) || x.time.localeCompare(y.time));
 function setStatus(id, st) {
   const a = D.acts.find(x => x.id === id); if (!a) return;
@@ -393,7 +435,7 @@ V.crono = () => {
     <div class="g-head" style="grid-template-columns:repeat(${n},1fr)">${head}</div>
     <div class="g-grid" style="grid-template-columns:repeat(${n},1fr)">${days.map(() => '<div></div>').join('')}</div>
     <div class="g-rows">${bars || '<div class="muted">Sin actividades en este rango.</div>'}</div>
-    <div class="g-stk">${(D.stickers || []).filter(s => !s.act && s.d >= from && s.d <= to).map(s => stkOne(s, from, n, false)).join('')}</div></div></div></section>`;
+    <div class="g-stk">${(D.stickers || []).filter(s => !s.act && !s.pg && s.d >= from && s.d <= to).map(s => stkOne(s, from, n, false)).join('')}</div></div></div></section>`;
 };
 V.cal = () => {
   const m = S.calMode, an = parse(S.calAnchor), acts = visible().filter(searchMatch);
@@ -451,9 +493,16 @@ V.share = () => `<div class="grid"><section class="card"><div class="display h1"
   <div class="stack">${D.people.map(p => `<div class="row"><div class="grow"><b>${esc(p.mail)}</b><small>${p.role === 'reader' ? 'Solo lectura' : 'Editor'}</small></div></div>`).join('') || '<div class="muted small">Aún no has invitado a nadie.</div>'}</div></section>
   <section class="card pink"><b>Bitácora (quién hizo qué)</b><div class="stack small">${D.log.slice(0, 15).map(l => `<div>${esc(l)}</div>`).join('') || 'Sin movimientos aún.'}</div></section></div>`;
 
+// Stickers sobre la hoja (cualquier pantalla): se guardan por hoja con posición relativa al ancho.
+function pageStickersHTML() {
+  const k = pageKey();
+  return '<div class="pg-stk">' + (D.stickers || []).filter(s => s.pg === k).map(s => `<div class="stk ${S.stkSel === s.id ? 'sel' : ''}" data-stk-id="${s.id}" title="${esc(STKN[s.k] || '')}" style="left:${(s.x * 100).toFixed(2)}%;top:${s.y}px">${stkSvg(s.k, 46)}${S.stkSel === s.id ? `<button class="x" data-stk-del="${s.id}" aria-label="Quitar sticker">✕</button>` : ''}</div>`).join('') + '</div>';
+}
+
 // ---------- render ----------
 function render() {
   if (!D) return;
+  $('#bizBar').hidden = PERSONAL.has(S.tab);
   $('#bizBar').innerHTML = `<button class="chip" data-biz="" style="background:${!S.biz ? '#111' : '#fff'};color:${!S.biz ? '#fff' : '#111'}">Todos los negocios</button>` +
     D.bizs.map(b => `<button class="chip" data-biz="${b.id}" style="border-color:${b.color};background:${S.biz === b.id ? b.color : '#fff'}"><i style="background:${b.color}"></i>${esc(b.name)}</button>`).join('') +
     `<button class="chip" data-do="newBiz" style="border-style:dashed">+ Negocio</button>` +
@@ -461,16 +510,16 @@ function render() {
     `<input class="inp" id="search" placeholder="Buscar…" value="${esc(S.q || '')}" style="max-width:200px;border-radius:999px;margin-left:auto">`;
   $('#tabs').innerHTML = TABS.map(t => `<button class="tab ${S.tab === t[0] ? 'on' : ''}" data-tab="${t[0]}">${t[1]}</button>`).join('');
   const v = $('#view'), f = document.activeElement && document.activeElement.id === 'search';
-  v.innerHTML = D.bizs.length || S.tab === 'share' ? V[S.tab]() : `<section class="card"><div class="display h1">¡Bienvenida!</div><p>Crea tu primer negocio para empezar.</p><button class="btn primary" data-do="newBiz" style="align-self:flex-start">+ Negocio</button></section>`;
+  v.innerHTML = (D.bizs.length || NOBIZ.has(S.tab)) && V[S.tab] ? V[S.tab]() : `<section class="card"><div class="display h1">¡Bienvenida!</div><p>Crea tu primer negocio para empezar.</p><button class="btn primary" data-do="newBiz" style="align-self:flex-start">+ Negocio</button></section>`;
+  v.insertAdjacentHTML('beforeend', pageStickersHTML());
   if (f) { const i = $('#search'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
   if (!D.stickers) D.stickers = [];
   if (!D.backlog) D.backlog = [];
-  const fab = $('#stkFab'), pn = $('#stkPanel'), onCr = S.tab === 'crono';
-  fab.hidden = !onCr; pn.hidden = !(onCr && S.stkOpen);
-  if (onCr) {
-    fab.innerHTML = stkSvg('estrella', 34);
-    pn.innerHTML = '<div class="small muted" style="text-align:center">Arrastra al día</div>' + Object.keys(STK).map(k => `<div class="stk-item" data-stk-new="${k}" title="${STKN[k]}">${stkSvg(k, 46)}</div>`).join('');
-  }
+  const fab = $('#stkFab'), pn = $('#stkPanel');
+  fab.hidden = false; pn.hidden = !S.stkOpen;
+  fab.innerHTML = stkSvg('estrella', 34);
+  if (S.stkOpen) pn.innerHTML = `<div class="small muted" style="text-align:center">${S.tab === 'crono' ? 'Arrastra al día o sobre una actividad' : 'Arrastra a la hoja'}</div>` + Object.keys(STK).map(k => `<div class="stk-item" data-stk-new="${k}" title="${STKN[k]}">${stkSvg(k, 46)}</div>`).join('');
+  if (CORE.afterRender) CORE.afterRender();
   const bn = $('#banner');
   bn.hidden = !S.needAuth;
   bn.innerHTML = S.needAuth ? '⚠ Tus cambios están guardados en este dispositivo pero aún no en tu Drive. <button class="btn small primary" data-do="reconnect" style="margin-left:8px">Reconectar con Google</button>' : '';
@@ -514,6 +563,7 @@ function readForm() {
 async function doAction(el) {
   const a = el.dataset.do;
   if (a === 'close') return closeModal();
+  if (a === 'toggleFont') { const nf = document.documentElement.dataset.font === 'mano' ? 'clasica' : 'mano'; document.documentElement.dataset.font = nf; try { localStorage.setItem('croni.pref.font', nf); } catch (e) {} closeModal(); return toast(nf === 'mano' ? 'Letra manuscrita activada' : 'Letra clásica activada'); }
   if (a === 'gcal') {
     if (S.mode !== 'drive') return toast('Entra con Gmail para usar Google Calendar.');
     const g = calState();
@@ -617,7 +667,7 @@ document.addEventListener('click', e => {
   if (t.id === 'btnNew') return openForm(null);
   if (t.id === 'btnNotif') return enableNotif();
   if (t.id === 'btnExport') return modal('<h3 class="display" style="margin:0">Exportar y respaldar</h3><button class="btn primary" data-do="exportJson">Respaldo completo (JSON)</button><button class="btn outline" data-do="exportCsv">Actividades (CSV/Excel)</button><button class="btn" data-do="close">Cerrar</button>');
-  if (t.id === 'btnUser') return modal(`<h3 class="display" style="margin:0">${esc(S.user ? S.user.name : 'Modo local')}</h3><p class="small muted">${S.user ? esc(S.user.email) : 'Tus datos están solo en este dispositivo.'}</p><button class="btn outline" id="btnExport2" data-do="exportJson">Exportar respaldo</button><button class="btn danger" data-do="logout">Cerrar sesión</button><button class="btn" data-do="close">Cerrar</button>`);
+  if (t.id === 'btnUser') return modal(`<h3 class="display" style="margin:0">${esc(S.user ? S.user.name : 'Modo local')}</h3><p class="small muted">${S.user ? esc(S.user.email) : 'Tus datos están solo en este dispositivo.'}</p><button class="btn outline" data-do="toggleFont">Letra: ${document.documentElement.dataset.font === 'mano' ? 'manuscrita (cambiar a clásica)' : 'clásica (cambiar a manuscrita)'}</button><button class="btn outline" id="btnExport2" data-do="exportJson">Exportar respaldo</button><button class="btn danger" data-do="logout">Cerrar sesión</button><button class="btn" data-do="close">Cerrar</button>`);
 });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('change', e => {
@@ -651,15 +701,23 @@ function endDrag(e, cancel) {
   if (!d.moved) { if (d.id) { S.stkSel = S.stkSel === d.id ? null : d.id; render(); } return; }
   const inside = (el, r = el && el.getBoundingClientRect()) => el && !el.hidden && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
   if (d.id && inside($('#stkPanel'))) { D.stickers = D.stickers.filter(s => s.id !== d.id); S.stkSel = null; return commit(null); } // soltar sobre el panel = quitar
-  const g = document.querySelector('.gantt'); if (!g || !inside(g)) return;
-  const r = g.getBoundingClientRect(), n = +g.dataset.n, idx = Math.min(n - 1, Math.floor((e.clientX - r.left) / r.width * n));
-  const day = addDays(g.dataset.from, idx), y = Math.max(34, Math.min(r.height - 46, Math.round(e.clientY - r.top - 23)));
-  // Si se suelta sobre una fila, el sticker queda pegado a esa actividad y se mueve con ella.
-  const row = Array.from(document.querySelectorAll('.g-row[data-act]')).find(el => { const q = el.getBoundingClientRect(); return e.clientY >= q.top - 6 && e.clientY <= q.bottom + 6; });
-  const act = row ? +row.dataset.act : null;
+  const g = document.querySelector('.gantt'), nid = () => 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   const cur = d.id && D.stickers.find(s => s.id === d.id);
-  if (cur) { cur.d = day; cur.y = y; if (act) cur.act = act; else delete cur.act; }
-  else { const s = { id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), k: d.k, d: day, y }; if (act) s.act = act; D.stickers.push(s); }
+  if (g && inside(g)) {
+    const r = g.getBoundingClientRect(), n = +g.dataset.n, idx = Math.min(n - 1, Math.floor((e.clientX - r.left) / r.width * n));
+    const day = addDays(g.dataset.from, idx), y = Math.max(34, Math.min(r.height - 46, Math.round(e.clientY - r.top - 23)));
+    // Si se suelta sobre una fila, el sticker queda pegado a esa actividad y se mueve con ella.
+    const row = Array.from(document.querySelectorAll('.g-row[data-act]')).find(el => { const q = el.getBoundingClientRect(); return e.clientY >= q.top - 6 && e.clientY <= q.bottom + 6; });
+    const act = row ? +row.dataset.act : null;
+    if (cur) { cur.d = day; cur.y = y; delete cur.pg; delete cur.x; if (act) cur.act = act; else delete cur.act; }
+    else { const s = { id: nid(), k: d.k, d: day, y }; if (act) s.act = act; D.stickers.push(s); }
+  } else {
+    // En cualquier otra pantalla el sticker queda "pegado a la hoja" en el punto donde se suelta.
+    const v = $('#view'); if (!inside(v)) return;
+    const vr = v.getBoundingClientRect(), x = Math.max(.02, Math.min(.98, (e.clientX - vr.left) / vr.width)), y = Math.max(0, Math.round(e.clientY - vr.top - 23));
+    if (cur) { cur.pg = pageKey(); cur.x = +x.toFixed(4); cur.y = y; delete cur.act; delete cur.d; }
+    else D.stickers.push({ id: nid(), k: d.k, pg: pageKey(), x: +x.toFixed(4), y });
+  }
   S.stkSel = null; commit(null);
 }
 document.addEventListener('pointerup', e => endDrag(e, false));
@@ -732,5 +790,8 @@ $('#btnLogin').onclick = async () => {
     if (!r || (cached && hadDirty)) { setDirty(true); push(); } else setSync('ok');
   } catch (e) { $('#loginMsg').textContent = 'No se pudo entrar: ' + e.message; }
 };
-boot();
+Object.defineProperty(CORE, 'D', { get() { return D; }, set(v) { D = v; }, enumerable: true });
+Object.assign(CORE, { V, TABS, S, commit, render, esc, toISO, parse, addDays, diff, today, lbl, longDate, cap, MESES, WD, DIAS, biz, STK, STKN, stkSvg, visible, localSave, pageKey, weekStartOf, toast, openForm, pad2 });
+window.CroniCore = CORE;
+window.addEventListener('load', boot); // arranca cuando ya cargaron todos los scripts (planner.js incluido)
 })();
