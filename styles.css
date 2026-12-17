@@ -11,7 +11,7 @@ html[data-font=clasica] body{font-size:14px}
 .display{font-family:var(--font-title);font-weight:700;letter-spacing:0}
 html[data-font=clasica] .display{letter-spacing:-.5px}
 .muted{color:var(--mut)}.small{font-size:12px}
-.app{min-height:100vh;display:flex;flex-direction:column;gap:16px;padding:16px;max-width:1280px;margin:0 auto}
+.app{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;gap:12px;padding:10px 14px;max-width:none;width:100%;margin:0}
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .brand{display:flex;align-items:center;gap:10px}.brand-name{font-size:30px}
 .logo{width:44px;height:44px;border-radius:14px;background:var(--pink);display:flex;align-items:center;justify-content:center;gap:4px}
@@ -69,7 +69,7 @@ html[data-font=clasica] .display{letter-spacing:-.5px}
 .cal-c .n{font-weight:700;font-size:12px}
 .ev{font-size:10.5px;font-weight:600;border-radius:6px;padding:2px 5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;border:0;text-align:left}
 /* kanban */
-.kan{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
+.kan{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:stretch}
 .kcol{border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:6px;min-height:120px;font-size:13px}
 .kcard{background:#fff;border-radius:12px;padding:6px 8px 6px 10px;border-left:4px solid var(--lil);display:flex;flex-direction:row;align-items:center;gap:6px}
 .kcard .info{flex:1;min-width:0;display:flex;flex-direction:column;gap:0}
@@ -127,7 +127,7 @@ html[data-font=clasica] .display{letter-spacing:-.5px}
 /* ===== Tablet: aprovecha todo el ancho y se ve más compacto ===== */
 @media(min-width:701px) and (max-width:1100px){
   body{font-size:15px}
-  .app{max-width:none;width:100%;padding:8px 12px;gap:10px}
+  .app{max-width:none;width:100%;padding:6px 8px;gap:8px}
   .grid{grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px}
   .brand-name{font-size:28px}.logo{width:38px;height:38px;border-radius:12px}
   .display.h1,.h1{font-size:30px}
@@ -140,7 +140,7 @@ html[data-font=clasica] .display{letter-spacing:-.5px}
 /* ===== Celular: más pequeño y compacto ===== */
 @media(max-width:700px){
   body{font-size:14.5px}
-  .app{max-width:none;width:100%;padding:6px 8px;gap:8px}
+  .app{max-width:none;width:100%;padding:4px 5px;gap:6px}
   .brand-name{font-size:24px}.logo{width:32px;height:32px;border-radius:10px;gap:3px}
   .eye{width:10px;height:10px}.eye:after{width:5px;height:5px;left:4px;top:2.5px}
   .top{gap:6px}.top-actions{gap:5px}
@@ -173,7 +173,10 @@ html[data-font=clasica] .display{letter-spacing:-.5px}
 }
 
 /* ===== Agenda personal (planner): hojas, plan del día, año, presupuesto, hábitos ===== */
-#view{position:relative;min-height:60vh}
+#view{position:relative;min-height:60vh;flex:1;display:flex;flex-direction:column}
+/* la hoja ocupa todo el alto disponible: sin espacios vacíos debajo */
+#view>.card,#view>.paper,#view>.grid,#view>.kan{flex:1 1 auto}
+.kan{align-items:stretch}
 .pg-stk{position:absolute;inset:0;pointer-events:none;z-index:4}
 .paper{background:#fff;border-radius:22px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .script{font-family:var(--font-title);font-weight:700}
