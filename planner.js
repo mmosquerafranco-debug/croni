@@ -48,7 +48,7 @@ V.plan = () => {
   const opts = (list, cur, act) => `<div class="opt-row">${list.map(o => `<button class="opt ${cur === o[0] ? 'on' : ''}" data-pl="${act}" data-arg="${o[0]}" aria-label="${o[0]}">${o[1]}</button>`).join('')}</div>`;
   const tgl = (path, text, cls = '') => `<button class="tgl ${getPath(dd, path, false) ? 'on' : ''} ${cls}" data-pl="tg" ${f(path)}>${text}</button>`;
   const acts = d.acts.filter(a => a.s <= date && a.e >= date);
-  const chip = a => `<button class="achip ${a.st === 'done' ? 'done' : ''}" data-edit="${a.id}" style="background:${biz(a.biz).color}" title="${esc(a.title)}">${a.time} ${esc(a.title)}</button>`;
+  const chip = a => `<button class="achip ${a.st === 'done' ? 'done' : ''}" data-edit="${a.id}" style="background:${biz(a.biz).color}" title="${esc(a.title)}">${C.rangeOf(a)} ${esc(a.title)}</button>`;
   const hourRows = [];
   const outside = acts.filter(a => { const h = parseInt(a.time, 10); return !(h >= 5 && h <= 22); });
   if (outside.length) hourRows.push(`<div class="hr"><b>···</b><div class="cell">${outside.map(chip).join('')}</div></div>`);

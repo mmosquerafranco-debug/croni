@@ -1,5 +1,5 @@
 // Funcionamiento sin conexión: guarda la app en caché; los datos de Drive nunca se cachean aquí.
-const V = 'croni-v3', FILES = ['./', 'index.html', 'styles.css?v=3', 'config.js?v=3', 'drive.js?v=3', 'app.js?v=3', 'planner.js?v=3', 'manifest.webmanifest', 'icon.svg'];
+const V = 'croni-v4', FILES = ['./', 'index.html', 'styles.css?v=4', 'config.js?v=4', 'drive.js?v=4', 'app.js?v=4', 'planner.js?v=4', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

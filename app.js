@@ -67,6 +67,10 @@ const pad = n => String(n).padStart(2, '0');
 const toISO = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const today = () => toISO(new Date());
+// Hora de fin: si una actividad no la tiene (las anteriores), se asume 1 hora de duración.
+const addMin = (t, m) => { const [h, mi] = String(t || '09:00').split(':').map(Number), v = Math.min(23 * 60 + 59, h * 60 + mi + m); return pad2(Math.floor(v / 60)) + ':' + pad2(v % 60); };
+const endOf = a => (a.tend && a.tend > a.time ? a.tend : addMin(a.time, 60));
+const rangeOf = a => a.time + '–' + endOf(a);
 const addDays = (iso, n) => { const d = parse(iso); d.setDate(d.getDate() + n); return toISO(d); };
 const diff = (a, b) => Math.round((parse(a) - parse(b)) / 864e5);
 const lbl = iso => { const d = parse(iso); return d.getDate() + '/' + (d.getMonth() + 1); };
@@ -240,7 +244,7 @@ const calState = () => S.user && D.gcal && D.gcal[S.user.email];
 const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 function localIso(d) { return toISO(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':00'; }
 function calEvent(a) {
-  const start = new Date(a.s + 'T' + a.time + ':00'), end = new Date(start.getTime() + 3600e3);
+  const start = new Date(a.s + 'T' + a.time + ':00'), end = new Date(a.s + 'T' + endOf(a) + ':00');
   const extra = [a.obs, a.e !== a.s ? 'Hasta el ' + a.e : '', 'Creado por Croni'].filter(Boolean).join('\n');
   return {
     summary: biz(a.biz).name + ': ' + a.title, description: extra,
@@ -335,9 +339,12 @@ function setStatus(id, st) {
   commit('movió “' + a.title + '” a ' + SL[st]);
 }
 function conflicts() {
-  const t = today(), by = {};
-  D.acts.filter(a => a.s <= t && a.e >= t && a.st !== 'done' && (!S.biz || a.biz === S.biz)).forEach(a => (by[a.time] = by[a.time] || []).push(a));
-  return Object.keys(by).filter(k => by[k].length > 1 && new Set(by[k].map(x => x.biz)).size > 1).map(k => '⚠ Conflicto a las ' + k + ': ' + by[k].map(x => biz(x.biz).name).join(' y '));
+  const t = today(), list = D.acts.filter(a => a.s <= t && a.e >= t && a.st !== 'done' && (!S.biz || a.biz === S.biz)).sort((x, y) => x.time.localeCompare(y.time)), out = [];
+  for (let i = 0; i < list.length; i++) for (let k = i + 1; k < list.length; k++) {
+    const p = list[i], q = list[k];
+    if (p.biz !== q.biz && p.time < endOf(q) && q.time < endOf(p)) out.push('⚠ Se cruzan: ' + biz(p.biz).name + ' (' + rangeOf(p) + ') y ' + biz(q.biz).name + ' (' + rangeOf(q) + ')');
+  }
+  return out;
 }
 function searchMatch(a) {
   const q = (S.q || '').toLowerCase().trim(); if (!q) return true;
@@ -364,7 +371,7 @@ function actRow(a) {
   return `<div class="row" style="border-left-color:${c}" data-edit="${a.id}">
     <button class="check ${done ? 'on' : ''}" data-toggle="${a.id}" aria-label="Marcar">${done ? '✓' : ''}</button>
     <div class="grow"><b style="${done ? 'text-decoration:line-through' : ''}">${esc(a.title)}</b>
-    <small>${esc(biz(a.biz).name)} · ${a.time}<span class="lead-txt"> · 🔔 ${a.lead} antes</span>${a.rep !== 'No' ? ' · ↻ ' + a.rep : ''}</small>
+    <small>${esc(biz(a.biz).name)} · ${rangeOf(a)}<span class="lead-txt"> · 🔔 ${a.lead} antes</span>${a.rep !== 'No' ? ' · ↻ ' + a.rep : ''}</small>
     ${(a.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}</div>
     <span class="badge" style="background:${b[1]}">${b[0]}</span>
     <button class="icon-btn" data-del="${a.id}" title="Eliminar actividad" aria-label="Eliminar actividad">🗑</button></div>`;
@@ -390,7 +397,7 @@ V.hoy = () => {
     <div class="stack">${closed.map(actRow).join('') || '<div class="muted small">Aún no has cerrado ninguna actividad hoy. Al marcar una con ✓ pasa aquí, tachada.</div>'}</div></section>
     <section class="stack" style="gap:20px">
       <div class="card pink" style="gap:8px"><b class="small">Alertas próximas</b>
-        ${upcoming.map(a => `<div style="background:#fff;border-radius:14px;padding:10px 14px;font-size:13px;display:flex;justify-content:space-between;gap:10px"><b>${esc(a.title)}</b><span class="muted">${a.s <= t ? 'Hoy' : lbl(a.s)} · ${a.time}</span><button class="btn small" data-snooze="${a.id}" title="Posponer 1 hora">⏰</button></div>`).join('') || '<span class="small">Sin alertas.</span>'}
+        ${upcoming.map(a => `<div style="background:#fff;border-radius:14px;padding:10px 14px;font-size:13px;display:flex;justify-content:space-between;gap:10px"><b>${esc(a.title)}</b><span class="muted">${a.s <= t ? 'Hoy' : lbl(a.s)} · ${rangeOf(a)}</span><button class="btn small" data-snooze="${a.id}" title="Posponer 1 hora">⏰</button></div>`).join('') || '<span class="small">Sin alertas.</span>'}
         <div class="inline" style="flex-wrap:wrap"><button class="btn small outline" id="btnNotif">Avisos del navegador</button>
         <button class="btn small ${calState() && calState().on ? 'primary' : 'outline'}" data-do="gcal">${calState() && calState().on ? '✓ Avisos en Google Calendar' : 'Avisos en Google Calendar'}</button></div>
         <div class="small muted">Con Google Calendar el celular avisa aunque Croni esté cerrada.</div></div>
@@ -449,7 +456,7 @@ V.cal = () => {
     <div class="display h1" style="font-size:30px">${esc(title)}</div>
     <div class="inline"><button class="btn small" data-cal="-1">‹</button><button class="btn small" data-cal="0">Hoy</button><button class="btn small" data-cal="1">›</button></div></div>
     <div class="seg">${['Día', 'Semana', 'Mes'].map(x => `<button class="${m === x ? 'on' : ''}" data-calmode="${x}">${x}</button>`).join('')}</div>
-    <div class="cal ${m === 'Día' ? 'day' : ''}">${head}${cells.map(d => { const inM = m !== 'Mes' || parse(d).getMonth() === an.getMonth(); return `<div class="cal-c" style="background:${d === t ? '#FFD6F3' : inM ? '#F6F3FB' : '#FAF8FD'};${d === t ? 'outline:2px solid #F781D8' : ''};color:${inM ? '#111' : '#aaa'}" data-newday="${d}"><span class="n">${parse(d).getDate()}</span>${acts.filter(a => a.s <= d && a.e >= d).map(a => `<button class="ev" data-edit="${a.id}" style="background:${biz(a.biz).color}">${m === 'Mes' ? '' : a.time + ' '}${esc(a.title)}</button>`).join('')}</div>`; }).join('')}</div></section>`;
+    <div class="cal ${m === 'Día' ? 'day' : ''}">${head}${cells.map(d => { const inM = m !== 'Mes' || parse(d).getMonth() === an.getMonth(); return `<div class="cal-c" style="background:${d === t ? '#FFD6F3' : inM ? '#F6F3FB' : '#FAF8FD'};${d === t ? 'outline:2px solid #F781D8' : ''};color:${inM ? '#111' : '#aaa'}" data-newday="${d}"><span class="n">${parse(d).getDate()}</span>${acts.filter(a => a.s <= d && a.e >= d).map(a => `<button class="ev" data-edit="${a.id}" style="background:${biz(a.biz).color}">${m === 'Mes' ? '' : rangeOf(a) + ' '}${esc(a.title)}</button>`).join('')}</div>`; }).join('')}</div></section>`;
 };
 V.kanban = () => {
   const acts = visible().filter(searchMatch);
@@ -534,16 +541,16 @@ let FORM = null;
 function openForm(a, day) {
   if (!D.bizs.length) return toast('Primero crea un negocio.');
   const d = day || today();
-  FORM = a ? JSON.parse(JSON.stringify(a)) : { id: null, title: '', biz: S.biz || D.bizs[0].id, s: d, e: d, time: '09:00', q: 'programar', st: 'todo', lead: '1 día', rep: 'No', tags: [], subs: [], obs: '', owner: '' };
+  FORM = a ? JSON.parse(JSON.stringify(a)) : { id: null, title: '', biz: S.biz || D.bizs[0].id, s: d, e: d, time: '09:00', tend: '10:00', q: 'programar', st: 'todo', lead: '1 día', rep: 'No', tags: [], subs: [], obs: '', owner: '' };
   paintForm('');
 }
 function paintForm(err) {
   const f = FORM, opt = (list, cur) => list.map(x => `<option ${x === cur ? 'selected' : ''}>${x}</option>`).join('');
   modal(`<h3 class="display" style="margin:0;font-size:26px">${f.id ? 'Editar' : 'Nueva'} actividad</h3>
   <label>Título<input id="f_title" value="${esc(f.title)}" maxlength="120"></label>
-  <div class="two"><label>Negocio<select id="f_biz">${D.bizs.map(b => `<option value="${b.id}" ${b.id === f.biz ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>
-  <label>Hora<input id="f_time" type="time" value="${f.time}"></label></div>
-  <div class="two"><label>Desde<input id="f_s" type="date" value="${f.s}"></label><label>Hasta<input id="f_e" type="date" value="${f.e}"></label></div>
+  <label>Negocio<select id="f_biz">${D.bizs.map(b => `<option value="${b.id}" ${b.id === f.biz ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>
+  <div class="two"><label>Hora de inicio<input id="f_time" type="time" value="${f.time}"></label><label>Hora de fin<input id="f_tend" type="time" value="${endOf(f)}"></label></div>
+  <div class="two"><label>Desde (fecha)<input id="f_s" type="date" value="${f.s}"></label><label>Hasta (fecha)<input id="f_e" type="date" value="${f.e}"></label></div>
   <div class="two"><label>Aviso previo<select id="f_lead">${opt(Object.keys(LEADS), f.lead)}</select></label><label>Repetir<select id="f_rep">${opt(['No', 'Diaria', 'Semanal', 'Mensual'], f.rep)}</select></label></div>
   <div class="two"><label>Cuadrante<select id="f_q">${Object.keys(QNAME).map(k => `<option value="${k}" ${k === f.q ? 'selected' : ''}>${QNAME[k]}</option>`).join('')}</select></label><label>Responsable<input id="f_owner" value="${esc(f.owner || '')}" placeholder="correo o nombre"></label></div>
   <label>Etiquetas (separadas por coma)<input id="f_tags" value="${esc((f.tags || []).join(', '))}"></label>
@@ -555,7 +562,7 @@ function paintForm(err) {
 }
 function readForm() {
   const g = id => $('#' + id).value, f = FORM;
-  Object.assign(f, { title: g('f_title').trim(), biz: g('f_biz'), time: g('f_time') || '09:00', s: g('f_s'), e: g('f_e'), lead: g('f_lead'), rep: g('f_rep'), q: g('f_q'), owner: g('f_owner').trim(), obs: g('f_obs'), tags: g('f_tags').split(',').map(x => x.trim()).filter(Boolean) });
+  Object.assign(f, { title: g('f_title').trim(), biz: g('f_biz'), time: g('f_time') || '09:00', tend: g('f_tend') || '', s: g('f_s'), e: g('f_e'), lead: g('f_lead'), rep: g('f_rep'), q: g('f_q'), owner: g('f_owner').trim(), obs: g('f_obs'), tags: g('f_tags').split(',').map(x => x.trim()).filter(Boolean) });
   document.querySelectorAll('[data-sub]').forEach(c => f.subs[+c.dataset.sub].d = c.checked);
 }
 
@@ -588,6 +595,7 @@ async function doAction(el) {
     if (!f.title) return paintForm('Escribe un título.');
     if (!f.s || !f.e) return paintForm('Elige las fechas.');
     if (f.e < f.s) return paintForm('La fecha final no puede ser anterior.');
+    if (!f.tend || f.tend <= f.time) return paintForm('La hora de fin debe ser posterior a la hora de inicio.');
     const isNew = !f.id; f.u = new Date().toISOString();
     const bk = f.bk; delete f.bk; // si venía de "Por definir", sale de esa lista al programarla
     if (f.id) D.acts = D.acts.map(x => x.id === f.id ? f : x); else { f.id = D.nid++; D.acts.push(f); }
@@ -638,7 +646,7 @@ async function doAction(el) {
     S.biz = null; commit('eliminó el negocio “' + b.name + '”'); return;
   }
   if (a === 'exportJson') { const b = new Blob([JSON.stringify(D, null, 2)], { type: 'application/json' }), u = document.createElement('a'); u.href = URL.createObjectURL(b); u.download = 'croni-respaldo-' + today() + '.json'; u.click(); }
-  if (a === 'exportCsv') { const rows = [['Título', 'Negocio', 'Desde', 'Hasta', 'Hora', 'Estado', 'Cuadrante']].concat(D.acts.map(x => [x.title, biz(x.biz).name, x.s, x.e, x.time, SL[x.st], QNAME[x.q]])); const b = new Blob(['﻿' + rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n')], { type: 'text/csv' }), u = document.createElement('a'); u.href = URL.createObjectURL(b); u.download = 'croni-' + today() + '.csv'; u.click(); }
+  if (a === 'exportCsv') { const rows = [['Título', 'Negocio', 'Desde', 'Hasta', 'Hora inicio', 'Hora fin', 'Estado', 'Cuadrante']].concat(D.acts.map(x => [x.title, biz(x.biz).name, x.s, x.e, x.time, endOf(x), SL[x.st], QNAME[x.q]])); const b = new Blob(['﻿' + rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n')], { type: 'text/csv' }), u = document.createElement('a'); u.href = URL.createObjectURL(b); u.download = 'croni-' + today() + '.csv'; u.click(); }
 }
 
 document.addEventListener('click', e => {
@@ -671,6 +679,7 @@ document.addEventListener('click', e => {
 });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('change', e => {
+  if (e.target.id === 'f_time' && e.target.value) { const te = $('#f_tend'); if (te && (!te.value || te.value <= e.target.value)) te.value = addMin(e.target.value, 60); }
   if (e.target.id === 'gFrom' && e.target.value) { S.gFrom = e.target.value; if (S.gTo < S.gFrom) S.gTo = S.gFrom; render(); }
   if (e.target.id === 'gTo' && e.target.value) { S.gTo = e.target.value; if (S.gTo < S.gFrom) S.gFrom = S.gTo; render(); }
 });
@@ -791,7 +800,7 @@ $('#btnLogin').onclick = async () => {
   } catch (e) { $('#loginMsg').textContent = 'No se pudo entrar: ' + e.message; }
 };
 Object.defineProperty(CORE, 'D', { get() { return D; }, set(v) { D = v; }, enumerable: true });
-Object.assign(CORE, { V, TABS, S, commit, render, esc, toISO, parse, addDays, diff, today, lbl, longDate, cap, MESES, WD, DIAS, biz, STK, STKN, stkSvg, visible, localSave, pageKey, weekStartOf, toast, openForm, pad2 });
+Object.assign(CORE, { rangeOf, endOf, V, TABS, S, commit, render, esc, toISO, parse, addDays, diff, today, lbl, longDate, cap, MESES, WD, DIAS, biz, STK, STKN, stkSvg, visible, localSave, pageKey, weekStartOf, toast, openForm, pad2 });
 window.CroniCore = CORE;
 window.addEventListener('load', boot); // arranca cuando ya cargaron todos los scripts (planner.js incluido)
 })();
